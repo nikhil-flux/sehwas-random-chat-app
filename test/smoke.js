@@ -34,10 +34,12 @@ const ok = (m) => console.log('ok  -', m);
   await Promise.all([once(a, 'connect'), once(b, 'connect')]);
   const ma = once(a, 'matched');
   const mb = once(b, 'matched');
-  a.emit('join'); b.emit('join');
+  a.emit('join', { name: 'Alice' }); b.emit('join', { name: '  Bob  ' });
   const [infoA, infoB] = await Promise.all([ma, mb]);
   if (infoA.room !== infoB.room || infoA.initiator === infoB.initiator) fail('matching');
   ok('two users matched, one initiator');
+  if (infoA.partnerName !== 'Bob' || infoB.partnerName !== 'Alice') fail('partner names not exchanged');
+  ok('display names exchanged and trimmed');
 
   const gotSig = once(b, 'signal');
   a.emit('signal', { room: infoA.room, sdp: { type: 'offer', sdp: 'x' } });
@@ -72,6 +74,7 @@ const ok = (m) => console.log('ok  -', m);
   y.emit('join', { code: 'friends1' });
   const infoY = await my;
   if (!infoY.room) fail('private room match');
+  if (infoY.partnerName !== 'Stranger') fail('default name');
   ok('private room matches only same code');
   x.close(); y.close(); z.close();
 

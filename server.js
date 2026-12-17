@@ -66,6 +66,9 @@ const ipOf = (s) => {
   }
   return s.handshake.address;
 };
+// Display names are shown to strangers: strip control chars and angle brackets, cap the length.
+const cleanName = (n) =>
+  (typeof n === 'string' ? n : '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'Stranger';
 const broadcastOnline = () => io.emit('online', io.engine.clientsCount);
 
 function unpair(socket, notify = true) {
@@ -93,6 +96,7 @@ io.on('connection', (socket) => {
     if (until && until > Date.now()) return socket.emit('banned');
     unpair(socket, true);
     socket.data.code = code;
+    socket.data.name = cleanName(opts && opts.name);
     const wid = waiting.get(code);
     const other = wid && wid !== socket.id ? io.sockets.sockets.get(wid) : null;
     if (other) {
@@ -101,8 +105,8 @@ io.on('connection', (socket) => {
       partners.set(socket.id, { room, peer: other.id });
       partners.set(other.id, { room, peer: socket.id });
       socket.join(room); other.join(room);
-      other.emit('matched', { room, initiator: true });
-      socket.emit('matched', { room, initiator: false });
+      other.emit('matched', { room, initiator: true, partnerName: socket.data.name });
+      socket.emit('matched', { room, initiator: false, partnerName: other.data.name });
     } else {
       waiting.set(code, socket.id);
       socket.emit('waiting');

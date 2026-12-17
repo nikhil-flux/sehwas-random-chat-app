@@ -36,6 +36,11 @@ main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 20px;
 @keyframes shine { to { background-position: 200% center; } }
 .sub { color: var(--muted); font-size: 19px; max-width: 580px; margin: 0 auto 32px; }
 .invite-note { max-width: 480px; margin: 0 auto 20px; padding: 12px 16px; border-radius: 12px; background: rgba(34,211,238,.1); border: 1px solid rgba(34,211,238,.35); color: #bdf3fb; }
+.namebox { max-width: 380px; margin: 0 auto 22px; text-align: left; }
+.namebox label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px 4px; }
+.namefield { display: flex; gap: 10px; align-items: center; }
+.namefield input { flex: 1; min-width: 0; background: rgba(0,0,0,.35); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 13px 16px; font: 600 16px var(--font); }
+.nameerr { color: var(--danger); font-size: 13px; margin: 6px 0 0 4px; }
 .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
 .fine { color: var(--muted); font-size: 13px; margin-top: 18px; }
 
@@ -74,7 +79,34 @@ main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 20px;
 .chatform { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
 .chatform input { flex: 1; min-width: 0; background: rgba(0,0,0,.35); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font: inherit; }
 .chat > * { min-width: 0; }
-.controls { grid-area: controls; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.controls { grid-area: controls; display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; }
+
+.ctl { display: inline-grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 50%;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text); cursor: pointer;
+  transition: transform .12s, background .2s, border-color .2s, box-shadow .2s; }
+.ctl svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ctl:hover { background: rgba(255,255,255,.16); transform: translateY(-2px); }
+.ctl:active { transform: scale(.94); }
+.ctl:focus-visible { outline: 2px solid var(--accent-3); outline-offset: 3px; }
+
+/* on/off icon swap + red tint when off */
+.ctl .i-off { display: none; }
+.ctl.off { background: rgba(248,113,113,.18); border-color: rgba(248,113,113,.65); color: var(--danger); }
+.ctl.off .i-on { display: none; }
+.ctl.off .i-off { display: block; }
+
+.ctl.warn { color: var(--warn); }
+.ctl.danger { background: #ef4444; border-color: transparent; color: #fff; }
+.ctl.danger:hover { background: #f25c5c; }
+
+/* the one big button */
+.ctl.next { width: auto; min-width: 140px; height: 60px; padding: 0 34px; border: 0; border-radius: 999px;
+  font: 700 18px var(--font); color: #fff;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 8px 30px rgba(139,92,246,.4); }
+.ctl.next:hover { filter: brightness(1.12); background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 12px 40px rgba(236,72,153,.45); }
+
+.ctl.pill { width: auto; padding: 0 18px; border-radius: 999px; grid-auto-flow: column; gap: 8px; font: 600 14px var(--font); }
 
 .info { padding: 48px 0 64px; max-width: 760px; margin: 0 auto; color: #d4d4e6; }
 .info h2 { margin: 36px 0 12px; font: 700 26px var(--display); color: var(--text); }
@@ -104,3 +136,6 @@ details p { margin: 10px 0 0; color: var(--muted); }
   .top { padding: 12px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.nametag { position: absolute; left: 12px; bottom: 12px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.2); }
+.ctl.small { width: 46px; height: 46px; flex: none; }

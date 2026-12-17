@@ -6,13 +6,15 @@
     remote: $('#remote'), local: $('#local'), status: $('#status'),
     log: $('#log'), form: $('#chatForm'), msg: $('#msg'), send: $('#sendBtn'),
     next: $('#nextBtn'), mute: $('#muteBtn'), cam: $('#camBtn'), report: $('#reportBtn'), stop: $('#stopBtn'),
-    invite: $('#inviteBtn'), copyLink: $('#copyBtn'), inviteNote: $('#inviteNote'), roomTag: $('#roomTag'),
+    invite: $('#inviteBtn'), copyLink: $('#copyBtn'), copyLabel: $('#copyLabel'), inviteNote: $('#inviteNote'), roomTag: $('#roomTag'),
+    nameInput: $('#nameInput'), nameErr: $('#nameErr'), shuffle: $('#nameShuffle'), remoteName: $('#remoteName'),
     gate: $('#gate'), gateYes: $('#gateYes'), gateNo: $('#gateNo'), online: $('#onlineCount'),
   };
   $('#year').textContent = new Date().getFullYear();
 
   let socket = null, pc = null, stream = null, room = null, iceServers = null;
   let pendingCandidates = [];
+  let myName = '', partnerName = '';
   let code = '';
   const urlCode = (new URLSearchParams(location.search).get('r') || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
 
@@ -30,6 +32,13 @@
     els.log.scrollTop = els.log.scrollHeight;
   };
   const chatEnabled = (on) => { els.msg.disabled = !on; els.send.disabled = !on; };
+  const setOff = (btn, off, offLabel, onLabel) => {
+    const label = off ? offLabel : onLabel;
+    btn.classList.toggle('off', off);
+    btn.setAttribute('aria-pressed', String(off));
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  };
 
   async function getIce() {
     if (iceServers) return iceServers;
@@ -37,6 +46,17 @@
     catch { iceServers = [{ urls: 'stun:stun.l.google.com:19302' }]; }
     return iceServers;
   }
+
+  /* ---------- display name ---------- */
+  const cleanName = (s) => (s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  const ADJ = ['Swift', 'Cosmic', 'Happy', 'Lucky', 'Brave', 'Chill', 'Neon', 'Sunny', 'Quiet', 'Wild'];
+  const ANI = ['Fox', 'Panda', 'Otter', 'Falcon', 'Tiger', 'Koala', 'Wolf', 'Owl', 'Lynx', 'Dolphin'];
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const randomName = () => `${pick(ADJ)}${pick(ANI)}${10 + Math.floor(Math.random() * 90)}`;
+  els.nameInput.value = cleanName(store.get('sehwas_name'));
+  els.shuffle.addEventListener('click', () => { els.nameInput.value = randomName(); els.nameErr.hidden = true; });
+  els.nameInput.addEventListener('input', () => { els.nameErr.hidden = true; });
+  els.nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') els.start.click(); });
 
   /* ---------- private rooms (friends) ---------- */
   let pendingMode = 'public';
@@ -54,6 +74,11 @@
 
   /* ---------- age gate ---------- */
   function requestStart(mode) {
+    const name = cleanName(els.nameInput.value);
+    if (!name) { els.nameErr.hidden = false; els.nameInput.focus(); return; }
+    myName = name;
+    els.nameInput.value = name;
+    store.set('sehwas_name', name);
     pendingMode = mode;
     if (store.get('sehwas_ok') === '1') begin(); else els.gate.hidden = false;
   }
@@ -61,8 +86,8 @@
   els.invite.addEventListener('click', () => requestStart('friend-host'));
   els.copyLink.addEventListener('click', async () => {
     const ok = await copyText(roomLink());
-    els.copyLink.textContent = ok ? 'Link copied!' : 'Copy invite link';
-    setTimeout(() => { els.copyLink.textContent = 'Copy invite link'; }, 2000);
+    els.copyLabel.textContent = ok ? 'Copied!' : 'Copy link';
+    setTimeout(() => { els.copyLabel.textContent = 'Copy link'; }, 2000);
   });
   els.gateNo.addEventListener('click', () => { els.gate.hidden = true; });
   els.gateYes.addEventListener('click', () => { store.set('sehwas_ok', '1'); els.gate.hidden = true; begin(); });
@@ -76,6 +101,8 @@
       return;
     }
     els.local.srcObject = stream;
+    setOff(els.mute, false, 'Unmute microphone', 'Mute microphone');
+    setOff(els.cam, false, 'Turn camera on', 'Turn camera off');
     if (pendingMode === 'friend-host') {
       code = newCode();
       history.replaceState(null, '', `/?r=${code}`);
@@ -108,6 +135,8 @@
 
   function closePeer() {
     room = null;
+    partnerName = '';
+    els.remoteName.hidden = true;
     pendingCandidates = [];
     if (pc) { pc.ontrack = pc.onicecandidate = pc.onnegotiationneeded = pc.onconnectionstatechange = null; pc.close(); pc = null; }
     els.remote.srcObject = null;
@@ -118,7 +147,7 @@
     chatEnabled(false);
     els.log.innerHTML = '';
     setStatus('Looking for someone...');
-    socket.emit('join', { code });
+    socket.emit('join', { code, name: myName });
   }
 
   /* ---------- socket ---------- */
@@ -126,11 +155,14 @@
     socket = io();
     socket.on('online', (n) => { els.online.textContent = n; });
     socket.on('waiting', () => setStatus('Looking for someone...'));
-    socket.on('matched', async ({ room: r, initiator }) => {
+    socket.on('matched', async ({ room: r, initiator, partnerName: pn }) => {
       closePeer();
       room = r;
+      partnerName = cleanName(pn) || 'Stranger';
+      els.remoteName.textContent = partnerName;
+      els.remoteName.hidden = false;
       setStatus('Connecting...');
-      addLine('sys', 'You are connected. Say hi!');
+      addLine('sys', `You are connected to ${partnerName}. Say hi!`);
       chatEnabled(true);
       await createPeer(initiator);
     });
@@ -153,7 +185,7 @@
     });
     socket.on('chat', (t) => addLine('m', t));
     socket.on('partner-left', () => {
-      addLine('sys', 'Stranger left the chat.');
+      addLine('sys', `${partnerName || 'Stranger'} left the chat.`);
       findPartner();
     });
     socket.on('reported', () => { addLine('sys', 'Thanks, report sent.'); findPartner(); });
@@ -187,11 +219,13 @@
   });
   els.mute.addEventListener('click', () => {
     const t = stream && stream.getAudioTracks()[0]; if (!t) return;
-    t.enabled = !t.enabled; els.mute.textContent = t.enabled ? 'Mute' : 'Unmute';
+    t.enabled = !t.enabled;
+    setOff(els.mute, !t.enabled, 'Unmute microphone', 'Mute microphone');
   });
   els.cam.addEventListener('click', () => {
     const t = stream && stream.getVideoTracks()[0]; if (!t) return;
-    t.enabled = !t.enabled; els.cam.textContent = t.enabled ? 'Camera off' : 'Camera on';
+    t.enabled = !t.enabled;
+    setOff(els.cam, !t.enabled, 'Turn camera on', 'Turn camera off');
   });
   els.form.addEventListener('submit', (e) => {
     e.preventDefault();
