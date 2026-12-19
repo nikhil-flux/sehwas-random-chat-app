@@ -8,7 +8,7 @@
     next: $('#nextBtn'), mute: $('#muteBtn'), cam: $('#camBtn'), report: $('#reportBtn'), stop: $('#stopBtn'),
     invite: $('#inviteBtn'), copyLink: $('#copyBtn'), copyLabel: $('#copyLabel'), inviteNote: $('#inviteNote'), roomTag: $('#roomTag'),
     nameInput: $('#nameInput'), nameErr: $('#nameErr'), shuffle: $('#nameShuffle'), remoteName: $('#remoteName'),
-    gate: $('#gate'), gateYes: $('#gateYes'), gateNo: $('#gateNo'), online: $('#onlineCount'),
+    gate: $('#gate'), gateYes: $('#gateYes'), gateNo: $('#gateNo'), online: $('#onlineCount'), onlineBox: $('.online'),
   };
   $('#year').textContent = new Date().getFullYear();
 
@@ -125,6 +125,7 @@
     if (socket) { socket.emit('leave'); socket.disconnect(); socket = null; }
     if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
     els.local.srcObject = null;
+    els.onlineBox.hidden = true;
     els.log.innerHTML = '';
     chatEnabled(false);
     els.chat.hidden = true;
@@ -153,7 +154,7 @@
   /* ---------- socket ---------- */
   function connectSocket() {
     socket = io();
-    socket.on('online', (n) => { els.online.textContent = n; });
+    socket.on('online', (n) => { els.online.textContent = n; els.onlineBox.hidden = false; });
     socket.on('waiting', () => setStatus('Looking for someone...'));
     socket.on('matched', async ({ room: r, initiator, partnerName: pn }) => {
       closePeer();
