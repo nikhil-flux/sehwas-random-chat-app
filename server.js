@@ -69,6 +69,22 @@ const ipOf = (s) => {
 // Display names are shown to strangers: strip control chars and angle brackets, cap the length.
 const cleanName = (n) =>
   (typeof n === 'string' ? n : '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'Stranger';
+/* ---------- bad-word filter ---------- */
+// Edit these lists to taste. SUBSTR words are caught anywhere inside a word (so "f.u.c.k" and "sh1t" work).
+// EXACT words are only caught as a whole word, so "Classic" or "Dickens" are not blocked.
+const BAD_SUBSTR = ['fuck', 'shit', 'bitch', 'cunt', 'whore', 'slut', 'nigger', 'nigga', 'faggot', 'asshole', 'pussy', 'porn', 'bastard', 'retard'];
+const BAD_EXACT = new Set(['ass', 'cum', 'tit', 'tits', 'fag', 'sex', 'sexy', 'dick', 'cock', 'rape', 'nude', 'nudes', 'anal']);
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i' };
+const norm = (w) => w.toLowerCase().replace(/[0134578@$!]/g, (c) => LEET[c] || c).replace(/[^a-z]/g, '');
+const isBadToken = (tok) => {
+  const n = norm(tok);
+  return !!n && (BAD_EXACT.has(n) || BAD_SUBSTR.some((w) => n.includes(w)));
+};
+const isBadName = (name) =>
+  name.split(/\s+/).some(isBadToken) || BAD_SUBSTR.some((w) => norm(name).includes(w));
+const maskBadWords = (text) =>
+  text.split(/(\s+)/).map((tok) => (isBadToken(tok) ? '*'.repeat(tok.length) : tok)).join('');
+
 const broadcastOnline = () => io.emit('online', io.engine.clientsCount);
 
 function unpair(socket, notify = true) {
@@ -94,9 +110,11 @@ io.on('connection', (socket) => {
     const code = raw.replace(/[^a-zA-Z0-9]/g, '').slice(0, 24).toLowerCase();
     const until = bans.get(ipOf(socket));
     if (until && until > Date.now()) return socket.emit('banned');
+    const name = cleanName(opts && opts.name);
+    if (isBadName(name)) return socket.emit('bad-name');
     unpair(socket, true);
     socket.data.code = code;
-    socket.data.name = cleanName(opts && opts.name);
+    socket.data.name = name;
     const wid = waiting.get(code);
     const other = wid && wid !== socket.id ? io.sockets.sockets.get(wid) : null;
     if (other) {
@@ -123,7 +141,7 @@ io.on('connection', (socket) => {
     const p = partners.get(socket.id);
     if (!p || typeof t !== 'string') return;
     const text = t.trim().slice(0, 500);
-    if (text) socket.to(p.room).emit('chat', text);
+    if (text) socket.to(p.room).emit('chat', maskBadWords(text));
   });
 
   socket.on('report', () => {

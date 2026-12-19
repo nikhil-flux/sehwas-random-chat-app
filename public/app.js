@@ -47,6 +47,29 @@
     return iceServers;
   }
 
+  /* ---------- match sound ---------- */
+  let audioCtx = null;
+  const primeAudio = () => {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch { /* no audio, ignore */ }
+  };
+  const ping = () => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    [660, 880].forEach((freq, i) => {
+      const at = t + i * 0.12;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.15, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(at); o.stop(at + 0.25);
+    });
+  };
+
   /* ---------- display name ---------- */
   const cleanName = (s) => (s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
   const ADJ = ['Swift', 'Cosmic', 'Happy', 'Lucky', 'Brave', 'Chill', 'Neon', 'Sunny', 'Quiet', 'Wild'];
@@ -74,8 +97,9 @@
 
   /* ---------- age gate ---------- */
   function requestStart(mode) {
+    primeAudio();
     const name = cleanName(els.nameInput.value);
-    if (!name) { els.nameErr.hidden = false; els.nameInput.focus(); return; }
+    if (!name) { els.nameErr.textContent = 'Please choose a name first.'; els.nameErr.hidden = false; els.nameInput.focus(); return; }
     myName = name;
     els.nameInput.value = name;
     store.set('sehwas_name', name);
@@ -164,6 +188,7 @@
       els.remoteName.hidden = false;
       setStatus('Connecting...');
       addLine('sys', `You are connected to ${partnerName}. Say hi!`);
+      ping();
       chatEnabled(true);
       await createPeer(initiator);
     });
@@ -190,6 +215,12 @@
       findPartner();
     });
     socket.on('reported', () => { addLine('sys', 'Thanks, report sent.'); findPartner(); });
+    socket.on('bad-name', () => {
+      stopAll();
+      els.nameErr.textContent = 'That name is not allowed. Please pick another.';
+      els.nameErr.hidden = false;
+      els.nameInput.focus();
+    });
     socket.on('banned', () => { alert('You have been temporarily blocked after multiple reports.'); stopAll(); });
     socket.on('connect_error', () => setStatus('Connection problem. Retrying...'));
   }

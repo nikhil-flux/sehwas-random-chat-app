@@ -57,6 +57,23 @@ const ok = (m) => console.log('ok  -', m);
   if ((await gotChat) !== 'hello') fail('chat');
   ok('chat relayed');
 
+  const gotMasked = once(b, 'chat');
+  a.emit('chat', 'you are a sh1t head, classic');
+  if ((await gotMasked) !== 'you are a **** head, classic') fail('chat bad word not masked');
+  ok('bad word masked in chat, clean words untouched');
+
+  const c = io(URL, { transports: ['websocket'] });
+  await once(c, 'connect');
+  const rejected = Promise.race([once(c, 'bad-name').then(() => 'bad'), sleep(500).then(() => 'none')]);
+  c.emit('join', { name: 'f.u.c.k' });
+  if ((await rejected) !== 'bad') fail('bad name not rejected');
+  const okName = once(c, 'waiting');
+  c.emit('join', { name: 'Classic' });
+  await okName;
+  ok('bad name rejected, "Classic" allowed');
+  c.close();
+  await sleep(150);
+
   const left = once(b, 'partner-left');
   a.emit('leave');
   await left;
