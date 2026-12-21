@@ -111,7 +111,8 @@
   els.copyLink.addEventListener('click', async () => {
     const ok = await copyText(roomLink());
     els.copyLabel.textContent = ok ? 'Copied!' : 'Copy link';
-    setTimeout(() => { els.copyLabel.textContent = 'Copy link'; }, 2000);
+    els.copyLink.classList.toggle('done', ok);
+    setTimeout(() => { els.copyLabel.textContent = 'Copy link'; els.copyLink.classList.remove('done'); }, 2000);
   });
   els.gateNo.addEventListener('click', () => { els.gate.hidden = true; });
   els.gateYes.addEventListener('click', () => { store.set('sehwas_ok', '1'); els.gate.hidden = true; begin(); });
